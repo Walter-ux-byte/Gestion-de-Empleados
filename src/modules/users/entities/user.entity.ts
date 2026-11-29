@@ -9,8 +9,8 @@ export class User {
     @Column({type:'varchar',length:50})
     name!:string;
 
-    @Column({type:'varchar', length: 255,unique:true})
-    email!:string;
+    @Column({ name: 'mail', type: 'varchar', length: 255, unique: true })
+    email!: string;
 
     @Column({type:'varchar', length:200})
     password!:string;
