@@ -1,15 +1,19 @@
 import {
-  BadRequestException,
   Body,
   Controller,
   Delete,
+  FileTypeValidator,
   Get,
+  MaxFileSizeValidator,
+  NotFoundException,
   Param,
+  ParseFilePipe,
   ParseIntPipe,
   Patch,
   Post,
   Put,
   Req,
+  Res,
   UploadedFile,
   UseGuards,
   UseInterceptors,
@@ -17,13 +21,14 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiBody, ApiConsumes, ApiTags } from '@nestjs/swagger';
 import express from 'express';
-import { mkdirSync } from 'node:fs';
-import { extname } from 'node:path';
+import { existsSync, mkdirSync } from 'node:fs';
+import { basename, extname, join } from 'node:path';
 import { diskStorage } from 'multer';
 import { PersonaService } from './persona.service';
 import { CreatePersonaDto } from './dto/create-persona.dto';
 import { UpdatePersonaDto } from './dto/update-persona.dto';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { Public } from '../auth/public.decorator';
 
 interface UploadedImageFile {
   fieldname: string;
@@ -64,6 +69,17 @@ export class PersonaController {
     return this.personaService.paginar(page, limit, q);
   }
 
+  @Public()
+  @Get('file/:img')
+  verImagen(@Param('img') img: string, @Res() res: express.Response) {
+    const safeFileName = basename(img);
+    const filePath = join(process.cwd(), 'uploads', 'empleados', safeFileName);
+    if (!existsSync(filePath)) {
+      throw new NotFoundException(`Imagen ${safeFileName} no encontrada`);
+    }
+    return res.sendFile(safeFileName, { root: UPLOADS_EMPLEADOS_DIR });
+  }
+
   @Get(':id')
   findOne(@Param('id', ParseIntPipe) id: number) {
     return this.personaService.findOne(id);
@@ -86,31 +102,28 @@ export class PersonaController {
           mkdirSync(UPLOADS_EMPLEADOS_DIR, { recursive: true });
           cb(null, UPLOADS_EMPLEADOS_DIR);
         },
-        filename: (req, file, cb) => {
-          const uniqueSuffix = `${Date.now()}-${Math.round(Math.random() * 1e6)}`;
-          const extension = extname(file.originalname).toLowerCase() || '.png';
-          cb(null, `empleado-${req.params.id}-${uniqueSuffix}${extension}`);
+        filename: (_req, file, cb) => {
+          const uniqueSuffix = `${Date.now()}-${Math.round(Math.random() * 1e9)}`;
+          const ext = extname(file.originalname).toLowerCase();
+          const base = basename(file.originalname, ext).replace(/[^a-zA-Z0-9_-]/g, '_');
+          cb(null, `${base}-${uniqueSuffix}${ext}`);
         },
       }),
-      fileFilter: (_req, file, cb) => {
-        if (!file.mimetype.startsWith('image/')) {
-          return cb(new BadRequestException('Solo se permiten archivos de imagen'), false);
-        }
-        cb(null, true);
-      },
-      limits: {
-        fileSize: 5 * 1024 * 1024,
-      },
     }),
   )
   actualizarImagen(
     @Param('id', ParseIntPipe) id: number,
-    @UploadedFile() file: UploadedImageFile,
+    @UploadedFile(
+      new ParseFilePipe({
+        validators: [
+          new FileTypeValidator({ fileType: '.(png|jpeg|jpg)' }),
+          new MaxFileSizeValidator({ maxSize: 1024 * 1024 * 4 }),
+        ],
+      }),
+    )
+    file: UploadedImageFile,
   ) {
-    if (!file) {
-      throw new BadRequestException('Debe adjuntar una imagen en el campo "imagen"');
-    }
-    return this.personaService.actualizarImagen(id, file.filename);
+    return this.personaService.uploadImagen(file, +id);
   }
 
   @Patch(':id')

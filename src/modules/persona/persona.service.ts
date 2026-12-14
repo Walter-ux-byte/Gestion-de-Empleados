@@ -111,18 +111,22 @@ export class PersonaService {
     return await this.personaRepository.save(persona);
   }
 
-  async actualizarImagen(id: number, filename: string) {
+  async uploadImagen(file: { filename: string }, id: number) {
     const persona = await this.findOne(id);
-    persona.imagen = filename;
+    persona.imagen = file.filename;
     const updatedPersona = await this.personaRepository.save(persona);
 
     return {
       message: 'Imagen de empleado actualizada correctamente',
       id,
-      filename,
+      filename: file.filename,
       imagen: updatedPersona.imagen,
       persona: updatedPersona
     };
+  }
+
+  async actualizarImagen(id: number, filename: string) {
+    return this.uploadImagen({ filename }, id);
   }
 
   async remove(id: number): Promise<{ message: string }> {
