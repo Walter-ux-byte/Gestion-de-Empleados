@@ -1,5 +1,6 @@
 import {
   Injectable,
+  BadRequestException,
   ConflictException,
   NotFoundException,
   UnauthorizedException,
@@ -8,10 +9,13 @@ import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import * as bcrypt from 'bcrypt';
+import { randomInt } from 'node:crypto';
 import { User } from '../users/entities/user.entity';
 import { LoginAuthDto } from './dto/login-auth.dto';
 import { RegisterAuthDto } from './dto/register-auth.dto';
 import { CreateUserDto } from '../users/dto/create-user.dto';
+import { ResetPasswordDto } from './dto/reset-password.dto';
+import { MailerService } from './mailer.service';
 
 @Injectable()
 export class AuthService {
@@ -19,6 +23,7 @@ export class AuthService {
     private readonly jwtService: JwtService,
     @InjectRepository(User)
     private readonly userRepository: Repository<User>,
+    private readonly mailerService: MailerService,
   ) {}
 
   /**
@@ -106,33 +111,54 @@ export class AuthService {
     };
   }
 
-  /**
-   * Recuperación de contraseña (generación de resetToken temporal)
-   */
   async forgotPassword(email: string) {
-    // 1. Buscar usuario por email en la base de datos
     const user = await this.userRepository.findOne({
       where: { email },
     });
 
     if (!user) {
-      throw new NotFoundException('No existe un usuario registrado con ese correo');
+      throw new NotFoundException('El correo no está registrado');
     }
 
-    // 2. Generar token temporal JWT con expiración de 15 minutos
-    const payload = {
-      id: user.id,
-      email: user.email,
-      sub: user.id,
-      purpose: 'password_recovery',
-    };
+    const resetCode = randomInt(0, 1_000_000).toString().padStart(6, '0');
+    user.resetCode = resetCode;
+    user.resetCodeExpires = new Date(Date.now() + 10 * 60 * 1000);
 
-    const resetToken = this.jwtService.sign(payload, { expiresIn: '15m' });
+    await this.userRepository.save(user);
 
-    // 3. Retornar mensaje y token de recuperación
+    if (process.env.NODE_ENV === 'development') {
+      console.log(`Código de recuperación para ${user.email}: ${resetCode}`);
+    }
+
+    await this.mailerService.sendPasswordResetCode(user.email, resetCode);
+
+    return { message: 'Código de verificación enviado al correo' };
+  }
+
+  async resetPassword(dto: ResetPasswordDto) {
+    const user = await this.userRepository.findOne({
+      where: { email: dto.email },
+    });
+
+    if (!user) {
+      throw new NotFoundException('Usuario no encontrado');
+    }
+
+    if (
+      user.resetCode !== dto.code ||
+      !user.resetCodeExpires ||
+      user.resetCodeExpires <= new Date()
+    ) {
+      throw new BadRequestException('Código inválido o expirado');
+    }
+
+    user.password = await bcrypt.hash(dto.newPassword, 10);
+    user.resetCode = null;
+    user.resetCodeExpires = null;
+    await this.userRepository.save(user);
+
     return {
-      message: 'Se han enviado las instrucciones de recuperación al correo',
-      resetToken,
+      message: 'Contraseña actualizada correctamente',
     };
   }
 }

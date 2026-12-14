@@ -28,7 +28,7 @@ export class ConfigService {
   }
 
   get(key: string): string {
-    let value = this.envConfig[key] || process.env[key];
+    let value = this.getOptional(key);
 
     // Fallbacks para compatibilidad con nombres alternativos de variables de entorno
     if (!value) {
@@ -56,5 +56,9 @@ export class ConfigService {
     }
 
     return value;
+  }
+
+  getOptional(key: string, fallback?: string): string | undefined {
+    return this.envConfig[key] || process.env[key] || fallback;
   }
 }

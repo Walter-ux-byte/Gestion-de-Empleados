@@ -15,6 +15,9 @@ export class Persona {
   @Column({ type: 'varchar', nullable: true })
   mail?: string | null;
 
+  @Column({ type: 'varchar', nullable: true })
+  imagen?: string | null;
+
   // Relación 1 a 1 con el Usuario (opcional)
   @OneToOne(() => User, { nullable: true, onDelete: 'SET NULL' })
   @JoinColumn({ name: 'userId' })

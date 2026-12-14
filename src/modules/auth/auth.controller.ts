@@ -4,6 +4,7 @@ import { AuthService } from './auth.service';
 import { LoginAuthDto } from './dto/login-auth.dto';
 import { RegisterAuthDto } from './dto/register-auth.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
+import { ResetPasswordDto } from './dto/reset-password.dto';
 
 @ApiTags('auth')
 @Controller('auth')
@@ -34,10 +35,25 @@ export class AuthController {
   @ApiOperation({ summary: 'Solicitud de recuperación de contraseña' })
   @ApiResponse({
     status: 200,
-    description: 'Instrucciones enviadas y token de recuperación temporal generado (15 min)',
+    description: 'Código de verificación enviado al correo',
   })
-  @ApiResponse({ status: 404, description: 'No existe un usuario registrado con ese correo' })
+  @ApiResponse({ status: 404, description: 'El correo no está registrado' })
   forgotPassword(@Body() forgotPasswordDto: ForgotPasswordDto) {
     return this.authService.forgotPassword(forgotPasswordDto.email);
+  }
+
+  @Post('reset-password')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Restablecimiento de contraseña con código de verificación',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Contraseña actualizada correctamente',
+  })
+  @ApiResponse({ status: 400, description: 'Código inválido o expirado' })
+  @ApiResponse({ status: 404, description: 'Usuario no encontrado' })
+  resetPassword(@Body() resetPasswordDto: ResetPasswordDto) {
+    return this.authService.resetPassword(resetPasswordDto);
   }
 }

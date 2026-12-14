@@ -4,6 +4,13 @@ import { UpdatePersonaDto } from './dto/update-persona.dto';
 import { Repository } from 'typeorm';
 import { Persona } from './entities/persona.entity';
 
+export interface PaginatedPersonasResult {
+  data: Persona[];
+  total: number;
+  page: number;
+  last_page: number;
+}
+
 @Injectable()
 export class PersonaService {
   constructor(
@@ -38,6 +45,38 @@ export class PersonaService {
     });
   }
 
+  async paginar(page = 1, limit = 10, q = ''): Promise<PaginatedPersonasResult> {
+    const safePage = Math.max(1, Number(page) || 1);
+    const safeLimit = Math.min(100, Math.max(1, Number(limit) || 10));
+    const search = q.trim();
+
+    const builder = this.personaRepository
+      .createQueryBuilder('persona')
+      .leftJoinAndSelect('persona.user', 'user');
+
+    if (search) {
+      builder.where(
+        '(persona.nombres ILIKE :q OR persona.apellidos ILIKE :q OR persona.mail ILIKE :q OR CAST(persona.id AS TEXT) LIKE :q)',
+        { q: `%${search}%` }
+      );
+    }
+
+    builder
+      .orderBy('persona.id', 'ASC')
+      .offset((safePage - 1) * safeLimit)
+      .limit(safeLimit);
+
+    const total = await builder.getCount();
+    const data = await builder.getMany();
+
+    return {
+      data,
+      total,
+      page: safePage,
+      last_page: Math.ceil(total / safeLimit)
+    };
+  }
+
   async findOne(id: number): Promise<Persona> {
     const persona = await this.personaRepository.findOne({
       where: { id },
@@ -70,6 +109,20 @@ export class PersonaService {
     }
 
     return await this.personaRepository.save(persona);
+  }
+
+  async actualizarImagen(id: number, filename: string) {
+    const persona = await this.findOne(id);
+    persona.imagen = filename;
+    const updatedPersona = await this.personaRepository.save(persona);
+
+    return {
+      message: 'Imagen de empleado actualizada correctamente',
+      id,
+      filename,
+      imagen: updatedPersona.imagen,
+      persona: updatedPersona
+    };
   }
 
   async remove(id: number): Promise<{ message: string }> {

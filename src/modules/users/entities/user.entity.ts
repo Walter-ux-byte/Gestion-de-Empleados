@@ -9,11 +9,17 @@ export class User {
     @Column({type:'varchar',length:50})
     name!:string;
 
-    @Column({ name: 'mail', type: 'varchar', length: 255, unique: true })
+    @Column({ type: 'varchar', length: 255, unique: true })
     email!: string;
 
     @Column({type:'varchar', length:200})
     password!:string;
+
+    @Column({ type: 'varchar', length: 6, nullable: true })
+    resetCode!: string | null;
+
+    @Column({ type: 'timestamp', nullable: true })
+    resetCodeExpires!: Date | null;
 
 
     @OneToOne(()=>Persona, persona=>persona.user,{cascade:true})

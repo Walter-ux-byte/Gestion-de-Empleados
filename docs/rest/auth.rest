@@ -22,4 +22,4 @@ Content-Type: application/json
 
 ### users
 GET http://localhost:3000/users
-Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJlbWFpbCI6InBydWViYUBnbWFpbC5jb20iLCJpZCI6MTIsImlhdCI6MTc5NDgzNjYzMiwiZXhwIjoxNzk0ODQwMjMyfQ.KtPOVD0JgUVMFbRtzuE_--qj8tKzo61DqwLA2M50LxQ
+Authorization: Bearer {{jwt_token}}

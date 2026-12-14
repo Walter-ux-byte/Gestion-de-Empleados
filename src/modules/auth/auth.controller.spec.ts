@@ -10,6 +10,7 @@ describe('AuthController', () => {
     funRegister: jest.fn(),
     login: jest.fn(),
     forgotPassword: jest.fn(),
+    resetPassword: jest.fn(),
   };
 
   beforeEach(async () => {
